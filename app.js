@@ -1,6 +1,6 @@
 /* Hapus Latar — Jurusan Gizi Poltekkes Kemenkes Makassar
    Semua proses berjalan di perangkat (tanpa server). Lisensi: MIT. */
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const MAX_SIDE = 2400;        // sisi terpanjang gambar kerja (px)
 const MODEL_ID = 'Xenova/modnet'; // MODNet, Apache-2.0
 const $ = (id) => document.getElementById(id);
@@ -398,17 +398,55 @@ async function loadAI(onProgress) {
   }
   try { return await aiLoading; } catch (e) { aiLoading = null; throw e; }
 }
+// Jalankan model sekali pada ukuran tertentu; hasil: masker W×H (Uint8Array)
+async function segmentOnce(seg, rgba, W, H, short) {
+  const ip = seg.processor.image_processor || seg.processor;
+  const old = ip.size;
+  ip.size = { shortest_edge: short };
+  try {
+    const out = await seg(new RawImageCls(new Uint8ClampedArray(rgba), W, H, 4));
+    const m = out[0].mask;
+    let mm = m;
+    if (m.width !== W || m.height !== H) mm = await m.resize(W, H);
+    const ch = mm.channels || (mm.data.length / (W * H));
+    const res = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) res[i] = mm.data[i * ch];
+    return res;
+  } finally { ip.size = old; }
+}
+function scaleRGBA(rgba, W, H, w, h) {
+  const a = document.createElement('canvas'); a.width = W; a.height = H;
+  a.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0);
+  const b = document.createElement('canvas'); b.width = w; b.height = h;
+  const bx = b.getContext('2d', { willReadFrequently: true }); bx.imageSmoothingQuality = 'high';
+  bx.drawImage(a, 0, 0, w, h);
+  return bx.getImageData(0, 0, w, h).data;
+}
+function scalePlane(p, w, h, W, H) { // perbesar bidang abu-abu secara bilinear
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { rgba[i * 4] = p[i]; rgba[i * 4 + 3] = 255; }
+  const big = scaleRGBA(rgba, w, h, W, H), out = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) out[i] = big[i * 4];
+  return out;
+}
+/* AI dua tahap:
+   - tahap halus (512 px) untuk detail tepi (rambut, topi, jari)
+   - tahap kasar (320 px) untuk bentuk badan utuh: mengisi bagian badan yang bolong
+     dan membuang gumpalan latar yang jauh dari badan (berguna untuk foto seluruh badan,
+     baju gelap di latar gelap, mis. toga) */
 async function runAI(rgba, W, H, onProgress) {
   const seg = await loadAI(onProgress);
-  const img = new RawImageCls(new Uint8ClampedArray(rgba), W, H, 4);
-  const out = await seg(img);
-  const m = out[0].mask;
-  const ch = m.channels || (m.data.length / (m.width * m.height));
-  let data = m.data;
-  if (m.width !== W || m.height !== H) { const r = await m.resize(W, H); data = r.data; }
+  const fine = await segmentOnce(seg, rgba, W, H, 512);
+  const short = 320, sc = Math.min(1, short / Math.min(W, H));
+  const w = Math.max(32, Math.round(W * sc)), h = Math.max(32, Math.round(H * sc));
+  const coarse = await segmentOnce(seg, scaleRGBA(rgba, W, H, w, h), w, h, short);
+  const r = Math.max(2, Math.round(Math.max(w, h) * 0.012));
+  const bin = new Uint8Array(w * h), near0 = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { bin[i] = coarse[i] > 160 ? 255 : 0; near0[i] = coarse[i] > 60 ? 255 : 0; }
+  const inner = scalePlane(boxBlurU8(morph(bin, w, h, r, false), w, h, Math.ceil(r / 2)), w, h, W, H);
+  const near = scalePlane(boxBlurU8(morph(near0, w, h, r, true), w, h, Math.ceil(r / 2)), w, h, W, H);
   const res = new Uint8Array(W * H);
-  if (ch === 1) res.set(data.subarray ? data.subarray(0, W * H) : data);
-  else for (let i = 0; i < W * H; i++) res[i] = data[i * ch];
+  for (let i = 0; i < W * H; i++) res[i] = Math.max(fine[i], inner[i]) * near[i] / 255;
   return res;
 }
 function updateAIChip() {

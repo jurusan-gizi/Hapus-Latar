@@ -34,4 +34,4 @@ Tambahkan satu menu/ubin baru di Gizi-Link dengan:
 Karena Gizi-Link dan Hapus Latar sama-sama di `jurusan-gizi.github.io`, aplikasi ini juga bisa dibuka di dalam panel kanan Gizi-Link (iframe) tanpa masalah.
 
 ## Memperbarui aplikasi
-Setiap kali mengubah berkas, naikkan nomor versi di `sw.js` (baris `const CACHE = 'hapus-latar-v1.0.1'`) agar perangkat pengguna mengambil versi baru.
+Setiap kali mengubah berkas, naikkan nomor versi di `sw.js` (baris `const CACHE = 'hapus-latar-v1.1.0'`) agar perangkat pengguna mengambil versi baru.

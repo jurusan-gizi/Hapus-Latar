@@ -1,5 +1,5 @@
 /* Service worker Hapus Latar — agar bisa dipakai offline */
-const CACHE = 'hapus-latar-v1.0.1';
+const CACHE = 'hapus-latar-v1.1.0';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/logo-poltekkes.png',
