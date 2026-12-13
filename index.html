@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hapus Latar · Jurusan Gizi</title>
+<meta name="description" content="Hapus latar tanda tangan dan foto, langsung di perangkat, bisa offline.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" width="40" height="40">
+    <div>
+      <h1>Hapus Latar</h1>
+      <p>Jurusan Gizi · Poltekkes Kemenkes Makassar</p>
+    </div>
+  </div>
+  <a class="logoBox" href="https://poltekkes-mks.ac.id" target="_blank" rel="noopener" title="Poltekkes Kemenkes Makassar">
+    <img src="icons/logo-poltekkes.png" alt="Kemenkes Poltekkes Makassar" height="40">
+  </a>
+  <div class="chips">
+    <span id="netChip" class="chip">Online</span>
+    <span id="aiChip" class="chip muted" title="Status model AI untuk mode Foto">AI: belum diunduh</span>
+    <button id="installBtn" class="btn small" hidden>Pasang</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="single">Satu Gambar</button>
+  <button class="tab" data-tab="batch">Beberapa Gambar</button>
+  <button class="tab" data-tab="help">Bantuan</button>
+</nav>
+
+<main>
+<!-- ============ SATU GAMBAR ============ -->
+<section id="tab-single" class="tabpane active">
+  <div class="modes" role="radiogroup" aria-label="Jenis gambar">
+    <button class="mode active" data-mode="ttd"><b>✍️ Tanda Tangan</b><small>kertas putih/terang</small></button>
+    <button class="mode" data-mode="foto"><b>🧑 Foto Orang</b><small>pakai AI</small></button>
+    <button class="mode" data-mode="warna"><b>🎨 Latar Polos</b><small>objek/barang</small></button>
+  </div>
+
+  <div class="layout">
+    <div class="stage">
+      <div id="drop" class="drop">
+        <div class="dropInner">
+          <div class="bigIcon">🖼️</div>
+          <p><b>Pilih gambar</b> atau seret ke sini</p>
+          <p class="hint">Bisa juga tempel (Ctrl+V) dari clipboard</p>
+          <div class="row center">
+            <label class="btn primary">📁 Pilih Gambar<input id="fileInput" type="file" accept="image/*" hidden></label>
+            <label class="btn">📷 Kamera<input id="camInput" type="file" accept="image/*" capture="environment" hidden></label>
+          </div>
+          <p class="hint">🔒 Gambar diproses di perangkat ini saja, tidak diunggah ke mana pun.</p>
+        </div>
+      </div>
+
+      <div id="viewer" class="viewer" hidden>
+        <div class="toolbar">
+          <button class="btn small" id="zoomOut" title="Perkecil">－</button>
+          <button class="btn small" id="zoomFit" title="Sesuaikan layar">Pas</button>
+          <button class="btn small" id="zoomIn" title="Perbesar">＋</button>
+          <span class="sep"></span>
+          <button class="btn small" id="undoBtn" title="Batalkan langkah terakhir" disabled>↶ Urung</button>
+          <button class="btn small" id="holdOrig" title="Tahan untuk melihat gambar asli">👁 Asli</button>
+          <span class="grow"></span>
+          <button class="btn small" id="newImg">Ganti</button>
+        </div>
+        <div id="canvasWrap" class="canvasWrap">
+          <canvas id="view"></canvas>
+        </div>
+        <div id="modeNote" class="note" hidden></div>
+        <div class="quickSave">
+          <button class="btn primary" id="saveBtn2">⬇️ Simpan Hasil</button>
+        </div>
+      </div>
+
+      <div id="busy" class="busy" hidden>
+        <div class="busyBox">
+          <div class="spinner"></div>
+          <p id="busyText">Memproses…</p>
+          <div class="bar"><div id="busyBar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <!-- 1. Hapus latar -->
+      <details open class="sec">
+        <summary>1 · Hapus Latar</summary>
+        <div data-for="ttd">
+          <label class="sl">Sensitivitas tinta <span id="v_sens"></span>
+            <input type="range" id="sens" min="0" max="100" value="50"></label>
+          <p class="tip">Naikkan bila goresan tipis ikut hilang; turunkan bila bayangan kertas masih tersisa.</p>
+          <label class="sl">Kehalusan tepi <span id="v_tsoft"></span>
+            <input type="range" id="tsoft" min="0" max="10" value="4"></label>
+          <label class="sl">Bersihkan bintik <span id="v_speck"></span>
+            <input type="range" id="speck" min="0" max="500" value="60"></label>
+          <label class="chk"><input type="checkbox" id="flatten" checked> Ratakan bayangan/cahaya tidak rata</label>
+          <div class="lbl">Warna tinta</div>
+          <div class="swatches" id="inkSw">
+            <button data-ink="asli" class="sw active" title="Warna asli">Asli</button>
+            <button data-ink="#111111" class="sw" style="--c:#111111" title="Hitam"></button>
+            <button data-ink="#1638a8" class="sw" style="--c:#1638a8" title="Biru"></button>
+            <button data-ink="#0b2a6f" class="sw" style="--c:#0b2a6f" title="Biru tua"></button>
+            <label class="sw custom" title="Warna lain"><input type="color" id="inkCustom" value="#1a237e"></label>
+          </div>
+        </div>
+
+        <div data-for="foto" hidden>
+          <button class="btn primary block" id="aiRun">🤖 Proses dengan AI</button>
+          <p class="tip" id="aiTip">Pertama kali, model AI (±26 MB) diunduh sekali. Setelah itu bisa dipakai tanpa internet.</p>
+          <label class="sl">Ketegasan tepi <span id="v_hard"></span>
+            <input type="range" id="hard" min="0" max="100" value="0"></label>
+          <label class="sl">Geser tepi (− kikis, + lebarkan) <span id="v_shift"></span>
+            <input type="range" id="shift" min="-5" max="5" value="0"></label>
+          <label class="sl">Haluskan tepi <span id="v_feather"></span>
+            <input type="range" id="feather" min="0" max="8" value="1"></label>
+          <p class="tip">Cocok untuk foto orang (pas foto, foto kegiatan). Rapikan sisa tepi dengan Kuas.</p>
+        </div>
+
+        <div data-for="warna" hidden>
+          <div class="row">
+            <span class="keyColor" id="keyColor" title="Warna latar yang dihapus"></span>
+            <button class="btn small" id="pickBtn">🎯 Ketuk gambar untuk pilih warna</button>
+            <button class="btn small" id="autoKey">Otomatis</button>
+          </div>
+          <label class="sl">Toleransi warna <span id="v_tol"></span>
+            <input type="range" id="tol" min="1" max="100" value="25"></label>
+          <label class="sl">Kehalusan tepi <span id="v_csoft"></span>
+            <input type="range" id="csoft" min="0" max="10" value="3"></label>
+          <label class="chk"><input type="checkbox" id="connected" checked> Hanya latar yang menyambung ke tepi gambar</label>
+          <p class="tip">Untuk barang/produk/logo dengan latar satu warna (putih, hijau, dll).</p>
+        </div>
+      </details>
+
+      <!-- 2. Perbaiki -->
+      <details class="sec">
+        <summary>2 · Perbaiki Gambar</summary>
+        <div class="row">
+          <button class="btn small" id="autoFix">✨ Auto Perbaiki</button>
+          <button class="btn small" id="resetAdj">Reset</button>
+          <span id="autoTag" class="tag" hidden>auto aktif</span>
+        </div>
+        <label class="sl">Kecerahan <span id="v_bright"></span><input type="range" id="bright" min="-100" max="100" value="0"></label>
+        <label class="sl">Kontras <span id="v_contrast"></span><input type="range" id="contrast" min="-100" max="100" value="0"></label>
+        <label class="sl">Saturasi <span id="v_sat"></span><input type="range" id="sat" min="-100" max="100" value="0"></label>
+        <label class="sl">Suhu warna (biru ↔ hangat) <span id="v_temp"></span><input type="range" id="temp" min="-100" max="100" value="0"></label>
+        <label class="sl">Ketajaman <span id="v_sharp"></span><input type="range" id="sharp" min="0" max="100" value="0"></label>
+      </details>
+
+      <!-- 3. Kuas -->
+      <details class="sec">
+        <summary>3 · Kuas Rapikan</summary>
+        <div class="seg" id="brushSeg">
+          <button data-b="off" class="active">Mati</button>
+          <button data-b="erase">🧽 Hapus</button>
+          <button data-b="keep">🖌️ Pulihkan</button>
+        </div>
+        <label class="sl">Ukuran kuas <span id="v_bsize"></span><input type="range" id="bsize" min="2" max="200" value="30"></label>
+        <button class="btn small" id="clearBrush">Hapus semua coretan kuas</button>
+        <p class="tip">Usap bagian yang masih tersisa (Hapus) atau yang ikut terhapus (Pulihkan). Perbesar gambar agar lebih teliti.</p>
+      </details>
+
+      <!-- 4. Potong & putar -->
+      <details class="sec">
+        <summary>4 · Potong &amp; Putar</summary>
+        <div class="row wrap">
+          <button class="btn small" id="rotL">⟲ Putar kiri</button>
+          <button class="btn small" id="rotR">⟳ Putar kanan</button>
+          <button class="btn small" id="flipH">⇋ Cermin</button>
+        </div>
+        <div class="row wrap">
+          <button class="btn small" id="cropBtn">✂️ Potong manual</button>
+          <button class="btn small" id="cropApply" hidden>✔ Terapkan</button>
+          <button class="btn small" id="cropCancel" hidden>✖ Batal</button>
+          <button class="btn small" id="trimBtn">Potong rapat ke objek</button>
+        </div>
+        <p class="tip" id="cropTip" hidden>Seret di atas gambar untuk menandai area yang ingin disimpan.</p>
+      </details>
+
+      <!-- 5. Latar -->
+      <details class="sec" open>
+        <summary>5 · Latar Belakang Baru</summary>
+        <div class="swatches" id="bgSw">
+          <button data-bg="transparent" class="sw checker active" title="Transparan"></button>
+          <button data-bg="#ffffff" class="sw" style="--c:#ffffff" title="Putih"></button>
+          <button data-bg="#d32f2f" class="sw" style="--c:#d32f2f" title="Merah"></button>
+          <button data-bg="#1565c0" class="sw" style="--c:#1565c0" title="Biru"></button>
+          <button data-bg="#9e9e9e" class="sw" style="--c:#9e9e9e" title="Abu-abu"></button>
+          <label class="sw custom" title="Warna lain"><input type="color" id="bgCustom" value="#00897b"></label>
+        </div>
+        <p class="tip">Transparan = latar kosong (PNG). Cocok untuk tanda tangan yang akan ditempel di dokumen.</p>
+      </details>
+
+      <!-- 6. Simpan -->
+      <details class="sec" open id="saveSec">
+        <summary>6 · Simpan</summary>
+        <div class="grid2">
+          <label>Format
+            <select id="fmt">
+              <option value="png">PNG (bisa transparan)</option>
+              <option value="jpg">JPG (ukuran kecil)</option>
+            </select>
+          </label>
+          <label>Ukuran
+            <select id="size">
+              <option value="asli">Ukuran asli</option>
+              <option value="2000">Lebar 2000 px</option>
+              <option value="1200">Lebar 1200 px</option>
+              <option value="800">Lebar 800 px</option>
+              <option value="500">Lebar 500 px</option>
+              <option value="300">Lebar 300 px</option>
+              <option value="custom">Lebar lain…</option>
+            </select>
+          </label>
+        </div>
+        <label id="customWrap" hidden>Lebar (px) <input type="number" id="customW" min="16" max="8000" value="1000"></label>
+        <label class="chk"><input type="checkbox" id="trimOut" checked> Potong rapat ke objek saat disimpan</label>
+        <label class="sl">Jarak tepi <span id="v_margin"></span><input type="range" id="margin" min="0" max="30" value="4"></label>
+        <label>Nama file <input type="text" id="fname" placeholder="otomatis"></label>
+        <div class="row wrap">
+          <button class="btn primary" id="saveBtn">⬇️ Unduh</button>
+          <button class="btn" id="shareBtn" hidden>📤 Bagikan</button>
+          <button class="btn" id="copyBtn">📋 Salin</button>
+        </div>
+        <p class="tip" id="outInfo"></p>
+      </details>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ BEBERAPA GAMBAR ============ -->
+<section id="tab-batch" class="tabpane">
+  <div class="card">
+    <h2>Proses beberapa gambar sekaligus</h2>
+    <p>Semua gambar diproses dengan <b>jenis dan pengaturan yang sama</b> dengan tab <i>Satu Gambar</i> (sensitivitas, perbaikan gambar, latar baru, format &amp; ukuran simpan). Atur dulu memakai satu contoh gambar bila perlu.</p>
+    <div class="modes small" id="batchModes">
+      <button class="mode" data-mode="ttd"><b>✍️ Tanda Tangan</b></button>
+      <button class="mode" data-mode="foto"><b>🧑 Foto Orang</b></button>
+      <button class="mode" data-mode="warna"><b>🎨 Latar Polos</b></button>
+    </div>
+    <p class="tip" id="batchWarnaTip" hidden>Mode Latar Polos pada banyak gambar memakai warna latar otomatis (dari tepi tiap gambar).</p>
+    <div class="row wrap">
+      <label class="btn primary">📁 Pilih Gambar<input id="batchInput" type="file" accept="image/*" multiple hidden></label>
+      <button class="btn" id="batchRun" disabled>▶ Proses Semua</button>
+      <button class="btn" id="batchZip" disabled>🗜️ Unduh Semua (ZIP)</button>
+      <button class="btn" id="batchClear" disabled>Kosongkan</button>
+    </div>
+    <p class="tip" id="batchInfo">Belum ada gambar.</p>
+  </div>
+  <div id="batchList" class="batchList"></div>
+</section>
+
+<!-- ============ BANTUAN ============ -->
+<section id="tab-help" class="tabpane">
+  <div class="card prose">
+    <h2>Cara pakai singkat</h2>
+    <ol>
+      <li><b>Pilih jenis gambar.</b> <i>Tanda Tangan</i> untuk goresan di kertas, <i>Foto Orang</i> untuk foto manusia (pakai AI), <i>Latar Polos</i> untuk barang/logo dengan latar satu warna.</li>
+      <li><b>Pilih atau foto gambarnya.</b> Untuk tanda tangan, foto dari atas dengan cahaya merata dan kertas polos.</li>
+      <li><b>Atur hasilnya</b> lewat slider. Sisa yang belum bersih bisa dirapikan dengan <i>Kuas</i>.</li>
+      <li><b>Pilih latar baru</b> (transparan, putih, merah, biru, dll.), lalu <b>Unduh</b>.</li>
+    </ol>
+    <h3>Tips tanda tangan</h3>
+    <ul>
+      <li>Pakai pulpen tinta hitam/biru yang cukup tebal di kertas putih polos.</li>
+      <li>Hindari bayangan HP/tangan. Opsi <i>Ratakan bayangan</i> membantu bila cahaya tidak rata.</li>
+      <li>Simpan sebagai <b>PNG + Transparan</b> agar bisa ditempel di atas dokumen Word/PDF.</li>
+    </ul>
+    <h3>Bekerja tanpa internet</h3>
+    <ul>
+      <li>Mode <i>Tanda Tangan</i> dan <i>Latar Polos</i> langsung bisa offline setelah aplikasi dibuka sekali.</li>
+      <li>Mode <i>Foto Orang</i> perlu mengunduh model AI satu kali (±26 MB). Tekan tombol di bawah saat ada Wi-Fi.</li>
+      <li>Pasang ke layar utama lewat tombol <i>Pasang</i> di atas, atau menu browser → <i>Tambahkan ke layar utama</i>.</li>
+    </ul>
+    <button class="btn primary" id="prepAI">⬇️ Siapkan mode Foto untuk offline</button>
+    <p class="tip" id="prepInfo"></p>
+    <h3>Privasi</h3>
+    <p>Semua gambar diproses di perangkat Anda. Tidak ada gambar yang dikirim atau disimpan di server.</p>
+    <h3>Lisensi</h3>
+    <p>Aplikasi ini gratis, tanpa iklan, dan tanpa fitur berbayar. Komponen yang dipakai: <b>Transformers.js</b> (Apache-2.0, Hugging Face), <b>ONNX Runtime Web</b> (MIT, Microsoft), dan model <b>MODNet</b> (Apache-2.0). Rincian ada di berkas <code>LISENSI-PIHAK-KETIGA.md</code>.</p>
+    <p class="tip">Versi <span id="ver"></span> · Developed by : <b>Manjilala</b></p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <img src="icons/logo-poltekkes.png" alt="Kemenkes Poltekkes Makassar" height="34">
+  <p>Hapus Latar · Jurusan Gizi Poltekkes Kemenkes Makassar</p>
+  <p class="dev">Developed by : <b>Manjilala</b></p>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
